@@ -5,6 +5,8 @@ const {
     obtenerDuracionPedido, obtenerDescuentoPedido, actualizarPedido
 } = require("./datos");
 
+
+
 let nombreUsuario = "";
 let clave = "";
 let tipoUsuario = "";
@@ -25,6 +27,14 @@ let costoExtras = 0;
 let cotizacionFinal = 0;
 let descuento = 0;
 let precioFinal = 0;
+
+// Seña: se cobra el 50% al aceptar la cotización y el resto en la entrega
+const porcentajeSena = 0.50;
+let montoSena = 0;
+let saldoPendiente = 0;
+let dineroIngresado = 0;
+let vuelto = 0;
+let dineroFaltante = 0;
 
 let datosCorrectos = false;
 let pedidoExiste = false;
@@ -120,6 +130,10 @@ if (tieneDescuento) {
 
 precioFinal = cotizacionFinal - descuento;
 
+// ===== SEÑA Y SALDO =====
+montoSena = Math.round(precioFinal * porcentajeSena);
+saldoPendiente = precioFinal - montoSena;
+
 // ===== RESUMEN DE FACTURACIÓN =====
 console.log(`
 ==========================================
@@ -138,6 +152,9 @@ Subtotal: ${formatearPrecio(cotizacionFinal)}
 Descuento${tieneDescuento ? " (20%)" : ""}: ${formatearPrecio(descuento)}
 ==========================================
 TOTAL A PAGAR: ${formatearPrecio(precioFinal)}
+------------------------------------------
+Seña al aceptar (50%): ${formatearPrecio(montoSena)}
+Saldo en la entrega (50%): ${formatearPrecio(saldoPendiente)}
 ==========================================
 `);
 
@@ -149,11 +166,36 @@ do {
 
 } while (aceptaCotizacion !== "si" && aceptaCotizacion !== "no");
 
-if (aceptaCotizacion == "si"){
-    estadoPedido = "En producción";
-    actualizarPedido(codigoPedido, cotizacionFinal, precioFinal, estadoPedido);
-    console.log(`Pedido en producción. Tiempo estimado: ${duracion} día(s).`);
-    console.log("Luego se coordinará la entrega y colocación.");
+if (aceptaCotizacion === "si") {
+    // ===== COBRO DE LA SEÑA =====
+    do {
+        dineroIngresado = Number(prompt(`Ingrese el dinero entregado para la seña (${formatearPrecio(montoSena)}): `));
+        if (isNaN(dineroIngresado) || dineroIngresado < 0) {
+            console.log("Ingrese un monto válido (0 o más).");
+        }
+    } while (isNaN(dineroIngresado) || dineroIngresado < 0);
+
+    if (dineroIngresado >= montoSena) {
+        // El dinero alcanza: se calcula el vuelto y el pedido pasa a producción
+        vuelto = dineroIngresado - montoSena;
+        estadoPedido = "En producción";
+        actualizarPedido(codigoPedido, cotizacionFinal, precioFinal, estadoPedido);
+        console.log(`
+¡SEÑA CONFIRMADA!
+Vuelto a entregar: ${formatearPrecio(vuelto)}
+Pedido en producción. Tiempo estimado: ${duracion} día(s).
+Saldo a abonar en la entrega y colocación: ${formatearPrecio(saldoPendiente)}
+`);
+    } else {
+        // El dinero no alcanza: el pedido queda aceptado pero sin iniciar la producción
+        dineroFaltante = montoSena - dineroIngresado;
+        estadoPedido = "Aceptado - seña pendiente";
+        actualizarPedido(codigoPedido, cotizacionFinal, precioFinal, estadoPedido);
+        console.log(`
+ALERTA: Dinero insuficiente. Faltan ${formatearPrecio(dineroFaltante)} para cubrir la seña.
+La producción comenzará cuando se complete el pago de la seña.
+`);
+    }
 
 } else {
     estadoPedido = "Cotización final rechazada";

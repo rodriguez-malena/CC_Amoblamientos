@@ -11,6 +11,9 @@ const {
 } = require("./datos");
 
 
+// ===== DATOS DEL NEGOCIO =====
+const nombreNegocio = "CC Amoblamientos";
+
 let nombreCliente = "";
 let telefonoCliente = "";
 let direccionCliente = "";
