@@ -5,9 +5,13 @@ Algoritmo GestionCotizacionFinal
     Definir codigoPedido, cantidadCajones Como Entero;
     Definir precioBase, duracion, precioCajon, costoHerrajes, costoOtrosDetalles Como Real;
     Definir costoExtras, cotizacionFinal, descuento, precioFinal Como Real;
+    Definir porcentajeSena, montoSena, saldoPendiente Como Real;
+    Definir dineroIngresado, vuelto, dineroFaltante Como Real;
     Definir datosCorrectos, pedidoExiste, herrajeValido, tieneDescuento Como Logico;
 
     precioCajon <- 15000
+    // Seña: se cobra el 50% al aceptar la cotización y el resto en la entrega
+    porcentajeSena <- 0.50
     // Solo el carpintero puede entrar
     Repetir
         Escribir "=== ACCESO CARPINTERO - CC AMOBLAMIENTOS ==="
@@ -78,6 +82,9 @@ Algoritmo GestionCotizacionFinal
     FinSi
     precioFinal <- cotizacionFinal - descuento
 
+    // Seña y saldo
+    montoSena <- precioFinal * porcentajeSena
+    saldoPendiente <- precioFinal - montoSena
 
     Escribir "=========================================="
     Escribir "COTIZACIÓN FINAL - Pedido ", codigoPedido
@@ -88,16 +95,41 @@ Algoritmo GestionCotizacionFinal
     Escribir "Subtotal: $", cotizacionFinal
     Escribir "Descuento: $", descuento
     Escribir "TOTAL A PAGAR: $", precioFinal
+    Escribir "------------------------------------------"
+    Escribir "Seña al aceptar (50%): $", montoSena
+    Escribir "Saldo en la entrega (50%): $", saldoPendiente
     Escribir "=========================================="
 
     Escribir "¿El cliente acepta la cotización final? (Si/No)"
     Leer aceptaCotizacion
 
     Si aceptaCotizacion = "Si" Entonces
-        estadoPedido <- "En producción"
-        actualizarPedido(codigoPedido, cotizacionFinal, precioFinal, estadoPedido)
-        Escribir "Pedido en producción. Tiempo estimado: ", duracion, " día(s)."
-        Escribir "Luego se coordinará la entrega y colocación."
+        // Cobro de la seña
+        Repetir
+            Escribir "Ingrese el dinero entregado para la seña ($", montoSena, "):"
+            Leer dineroIngresado
+            Si dineroIngresado < 0 Entonces
+                Escribir "Ingrese un monto válido (0 o más)."
+            FinSi
+        Hasta Que dineroIngresado >= 0
+
+        Si dineroIngresado >= montoSena Entonces
+            // El dinero alcanza: se calcula el vuelto y el pedido pasa a producción
+            vuelto <- dineroIngresado - montoSena
+            estadoPedido <- "En producción"
+            actualizarPedido(codigoPedido, cotizacionFinal, precioFinal, estadoPedido)
+            Escribir "¡SEÑA CONFIRMADA!"
+            Escribir "Vuelto a entregar: $", vuelto
+            Escribir "Pedido en producción. Tiempo estimado: ", duracion, " día(s)."
+            Escribir "Saldo a abonar en la entrega y colocación: $", saldoPendiente
+        SiNo
+            // El dinero no alcanza: el pedido queda aceptado pero sin iniciar la producción
+            dineroFaltante <- montoSena - dineroIngresado
+            estadoPedido <- "Aceptado - seña pendiente"
+            actualizarPedido(codigoPedido, cotizacionFinal, precioFinal, estadoPedido)
+            Escribir "ALERTA: Dinero insuficiente. Faltan $", dineroFaltante, " para cubrir la seña."
+            Escribir "La producción comenzará cuando se complete el pago de la seña."
+        FinSi
     SiNo
         estadoPedido <- "Cotización final rechazada"
         actualizarPedido(codigoPedido, cotizacionFinal, precioFinal, estadoPedido)
